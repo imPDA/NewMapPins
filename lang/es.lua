@@ -4,9 +4,8 @@ CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Lago')
 CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Sucia')
 CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'Río')
 CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Salada')
-CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Aceitosa')
+CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Aceitos') -- removed a/o from end so it works
 CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'Mística')
-CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Corriente')
 
 CSI('MAP_PINS_SI_PORTALS', 'Portales')
 CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'Fisuras celestiales')
@@ -58,3 +57,7 @@ CSI('MAP_PINS_SI_FIRESONG', 'Firesong')
 CSI('MAP_PINS_SI_NECROM', 'Necrom')
 CSI('MAP_PINS_SI_GOLD_ROAD', 'Gold Road')
 CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', 'Temporadas del Culto del Gusano')
+
+CSI('MAP_PINS_SI_IS_CHEST', 'cofre^m') 
+CSI('MAP_PINS_SI_IS_TIME_BREACH', 'brecha temporal^f')
+CSI('MAP_PINS_SI_IS_THIEVES_TROVE', 'Tesoro de los ladrones^m')

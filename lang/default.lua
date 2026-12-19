@@ -41,10 +41,8 @@ CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Lake')
 CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Foul')
 CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'River')
 CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Salt')
--- CSI('MAP_PINS_SI_FISHING_NODE_SALTWATER', 'Saltwater')  -- TODO: add to other localizations
 CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Oily')
 CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'Mystic')
-CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Running')
 
 CSI('MAP_PINS_SI_PORTAL_OBLIVION_PORTALS', 'Oblivion portals')
 CSI('MAP_PINS_SI_PORTAL_DARK_FISSURES', 'Dark fissures')
@@ -64,4 +62,7 @@ CSI('MAP_PINS_SI_SUMMERSET_WORLD_EVENT', 'Random encounters')
 CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'Random encounters')
 CSI('MAP_PINS_SI_RANDOM_ENCOUNTER', 'Random encounter')  -- TODO: added
 
+CSI('MAP_PINS_SI_IS_CHEST', 'Chest') 
+CSI('MAP_PINS_SI_IS_TIME_BREACH', 'Time Breach')
+CSI('MAP_PINS_SI_IS_THIEVES_TROVE', 'Thieves Trove')
 -- TODO: reuse existing strings as much as possible

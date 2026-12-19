@@ -1407,15 +1407,15 @@ local FISHING_NODE_TYPE = {
 	[GetString(MAP_PINS_SI_FISHING_NODE_LAKE):lower()]	  	= 4,
 	[GetString(MAP_PINS_SI_FISHING_NODE_OILY):lower()]	  	= 5,
 	[GetString(MAP_PINS_SI_FISHING_NODE_MYSTIC):lower()]	= 6,
-	[GetString(MAP_PINS_SI_FISHING_NODE_RUNNING):lower()]	= 7,
-	-- [GetString(MAP_PINS_SI_FISHING_NODE_SALTWATER):lower()] = 8,
+	[GetString(MAP_PINS_SI_FISHING_NODE_FOUL2):lower()] 	= 7,
+	[GetString(MAP_PINS_SI_FISHING_NODE_SALT2):lower()]		= 8,
 }
 
 local FISHING_BUCKET = {
-	[1] = 1, [5] = 1,  		    -- Oily = Foul
-	[2] = 2, [7] = 2,  		    -- Running = River
-	[3] = 3, [6] = 3,  -- [8] = 3,  -- Mystic = Salt = Saltwater
-	[4] = 4,		   		    -- Lake
+	[1] = 1, [5] = 1, [7] = 1,  -- Oily = Foul = zh_Foul2
+	[2] = 2,  		   			-- Running = River
+	[3] = 3, [6] = 3, [8] = 3,  -- Mystic = Salt = fr_Salt2
+	[4] = 4,		   			-- Lake
 }
 
 -- TODO: french, Solstice -> vanilla does not work it seems
@@ -1438,12 +1438,18 @@ local function GetFishingNodeTypesLeftForAchievement(achievementId)
 				break
 			end
 		end
+
+		if waterType == 7 then df(description) end -- TODO: remove after testing
 		-- df('Criterion index: %d, description: %s, type: %s', criterionIndex, description, tostring(waterType))
 
 		local bucket = FISHING_BUCKET[waterType]
-
-		if numCompleted < numRequired then
-			buckets[bucket] = true
+		if bucket then
+			if numCompleted < numRequired then
+				buckets[bucket] = true
+			end
+		else
+			-- TODO: big auto check across all achievements
+			df('Failed to extract water type from %s', description)  -- TODO:: warn
 		end
 
 		-- TODO: is FishingBugFix needed? #zos_spelling_recheck
@@ -1507,7 +1513,7 @@ PinTypes[FISHING_NODES] = {
 				nodesToShow = {true, true, true, true}
 			else
 				-- TODO: meh #town_zone_legacy_fix
-				local achievementId = MP.FishingZones[mapsToProcess[i]] or MP.FishingZones[GetCurrentMapZoneIndex()]
+				local achievementId = MP.FishingZones[mapsToProcess[i]] or MP.FishingZones[GetZoneId(GetCurrentMapZoneIndex())]
 				if not achievementId then return end
 
 				nodesToShow = GetFishingNodeTypesLeftForAchievement(achievementId)    -- TODO: check it works correctly
@@ -2833,10 +2839,6 @@ function addon:OnBookLearned(categoryIndex, collectionIndex, bookIndex, guildInd
 	end
 end
 
-local IsChest={['Chest']=true,['Truhe^f']=true,['coffre^m']=true,['Сундук']=true,['宝箱']=true}
-local IsTimeBreach={['Time Breach']=true,['Zeitriss^m']=true,['Rupture temporelle^f']=true,['Временная брешь']=true,['時の裂け目']=true}
-local IsThievesTrove = {['Thieves Trove']=true,['Diebesgut^ns']=true,['trésor des voleurs^m']=true,['Воровской клад']=true,['盗賊の宝']=true}
-
 local function _getXY_Interact()
 	local x, y = GetMapPlayerPosition('player')
 	x = math.floor(x * 10000) / 10000
@@ -2898,27 +2900,31 @@ function addon:ChestExists(zone, x, y)
 	end
 end
 
+local THIEVES_TROVE_STRING = GetString(MAP_PINS_SI_IS_THIEVES_TROVE)
+local CHEST_STRING = GetString(MAP_PINS_SI_IS_CHEST)
+local TIME_BREACH_STRING = GetString(MAP_PINS_SI_IS_TIME_BREACH)
 function addon:OnInteract(result, interactTargetName)
 	if result ~= CLIENT_INTERACT_RESULT_SUCCESS then return end
-
-	if IsThievesTrove[interactTargetName] then  -- TODO: if SavedVars[7]
+	if THIEVES_TROVE_STRING == interactTargetName then  -- TODO: if SavedVars[7]
 		local zone = _getFileName()
 		if zone then
 			local x, y = _getXY_Interact()
 			if not self:ThievesTroveExists(zone, x, y) then
 				_saveChestOrTrove_Interact(self.userPins.thievesTroves, zone, x, y, 'thieves trove')
+				df("NEW: %s", THIEVES_TROVE_STRING)  -- TODO: remove after testing
 			end
 		end
-	elseif IsChest[interactTargetName] then  -- TODO: if SavedVars[7]
+	elseif CHEST_STRING == interactTargetName then  -- TODO: if SavedVars[7]
 		-- ChestsLooted = ChestsLooted + 1  -- TODO: ? never used
 		local zone = _getFileName()
 		if zone then
 			local x, y = _getXY_Interact()
 			if not self:ChestExists(zone, x, y) then
 				_saveChestOrTrove_Interact(self.userPins.chests, zone, x, y, 'chest')
+				df("NEW: %s", CHEST_STRING)  -- TODO: remove after testing
 			end
 		end
-	elseif IsTimeBreach[interactTargetName] then  -- TODO: event quest advanced ...
+	elseif TIME_BREACH_STRING == interactTargetName then  -- TODO: event quest advanced ...
 		local zone = _getFileName()
 		if zone then
 			local x, y = _getXY_Interact()

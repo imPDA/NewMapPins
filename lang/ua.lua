@@ -1,12 +1,11 @@
 local CSI = ZO_CreateStringId
 
-CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Озеро')
-CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Стічні води')
-CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'Річка')
-CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Морська вода')
+CSI('MAP_PINS_SI_FISHING_NODE_LAKE', 'Озерна')
+CSI('MAP_PINS_SI_FISHING_NODE_FOUL', 'Стічна')
+CSI('MAP_PINS_SI_FISHING_NODE_RIVER', 'Річкова')
+CSI('MAP_PINS_SI_FISHING_NODE_SALT', 'Морська')
 CSI('MAP_PINS_SI_FISHING_NODE_OILY', 'Масляниста')
 CSI('MAP_PINS_SI_FISHING_NODE_MYSTIC', 'Містична')
-CSI('MAP_PINS_SI_FISHING_NODE_RUNNING', 'Проточна')
 
 CSI('MAP_PINS_SI_PORTALS', 'Портали')
 CSI('MAP_PINS_SI_PORTAL_CELESTIAL_RIFTS', 'Небесні розколини')
@@ -56,3 +55,7 @@ CSI('MAP_PINS_SI_RANDOM_ENCOUNTERS', 'Випадкові зустрічі')
 CSI('MAP_PINS_SI_NECROM', 'Некром')
 CSI('MAP_PINS_SI_GOLD_ROAD', 'Золота дорога')
 CSI('MAP_PINS_SI_SEASONS_OF_THE_WORM_CULT', 'Сезон культу черв\'яка')
+
+CSI('MAP_PINS_SI_IS_CHEST', 'Скриня') 
+CSI('MAP_PINS_SI_IS_TIME_BREACH', 'Часовий Розрив')
+CSI('MAP_PINS_SI_IS_THIEVES_TROVE', 'Thieves Trove')
