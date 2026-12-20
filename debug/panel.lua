@@ -12,6 +12,7 @@ local function formatDuration(ms)
     return ('%.3f ms'):format(ms)
 end
 
+local THRESHOLD_MS = 0.1
 function GLOBAL_MP_Perf.UpdatePanel()
     local stats = GLOBAL_MP_Perf.GetStats()
     local lines = {}
@@ -21,14 +22,16 @@ function GLOBAL_MP_Perf.UpdatePanel()
     else
         for i = 1, #stats do
             local stat = stats[i]
-            lines[#lines + 1] = ('%s: avg %s, last %s (avg of %d, %d/%d stored)'):format(
-                stat.tag,
-                formatDuration(stat.avgMs),
-                formatDuration(stat.lastMs),
-                stat.averageSampleCount,
-                stat.storedSampleCount,
-                stat.bufferLimit
-            )
+            if stat.avgMs >= THRESHOLD_MS then
+                lines[#lines + 1] = ('%s: avg %s, last %s (avg of %d, %d/%d stored)'):format(
+                    stat.tag,
+                    formatDuration(stat.avgMs),
+                    formatDuration(stat.lastMs),
+                    stat.averageSampleCount,
+                    stat.storedSampleCount,
+                    stat.bufferLimit
+                )
+            end
         end
     end
 
