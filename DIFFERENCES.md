@@ -9,11 +9,8 @@ Layout/perf differences of the pin backend (ZOS pin manager vs LibSurfaceTools) 
 ## 1. Bugs that break behaviour
 
 1. **`/pinsize` throws a Lua error.** `addon:SetPinSize` is `error('Unimplemented')`. Original scaled every pin by `SavedGlobal.pinsize * k` (`MapPins.lua:5297`, handler `MapPins.lua:5342`).
-2. **`/loc` and `/loc1` print `nil`.** `OnAchievementUpdate` sets the global `LastAchivement`, but `/loc` reads `self.lastAchivement` and `/loc1` reads `self.lastAchievement` — two different misspellings, both unassigned.
-3. **`/loc2` uses `GetMapPlayerPosition` instead of `GetMapPlayerWaypoint`.** Original prints waypoint coordinates.
-4. **`/loc`, `/loc1`, `/loc2` write to chat** (`CHAT_ROUTER:AddSystemMessage`) instead of pre-filling the chat input (`StartChatInput`), so the generated data string cannot be copied/pasted for map-data collection.
-5. **Unknown-POI pins with an icon missing from `UNKNOWN_POI_ATLAS` show the wrong icon.** `atlasIndex = UNKNOWN_POI_ATLAS[icon]` has no matching entry for unmapped POI icons, so `AddPins` falls back to `pin.atlasIndex or 1` (atlas cell 1); original drew the actual `GetPOIMapInfo` icon directly.
-6. **Runtime `error()` calls abort the whole pin refresh.** `InitializeCanvas` throws when a type lacks `texture`/`atlas`/`atlasW`/`atlasH`, and `TREASURE_MAPS.getPins` throws `error('No texture selected')`. `UpdateAllPins` has no `pcall`, so one bad type/data row stops every later type from drawing (original only `d()`-logged and skipped).
+2. **Unknown-POI pins with an icon missing from `UNKNOWN_POI_ATLAS` show the wrong icon.** `atlasIndex = UNKNOWN_POI_ATLAS[icon]` has no matching entry for unmapped POI icons, so `AddPins` falls back to `pin.atlasIndex or 1` (atlas cell 1); original drew the actual `GetPOIMapInfo` icon directly.
+3. **Runtime `error()` calls abort the whole pin refresh.** `InitializeCanvas` throws when a type lacks `texture`/`atlas`/`atlasW`/`atlasH`, and `TREASURE_MAPS.getPins` throws `error('No texture selected')`. `UpdateAllPins` has no `pcall`, so one bad type/data row stops every later type from drawing (original only `d()`-logged and skipped).
 
 ---
 
@@ -24,7 +21,6 @@ Layout/perf differences of the pin backend (ZOS pin manager vs LibSurfaceTools) 
 3. **Veteran-dungeon guard for lore books.** Original skips lore books in veteran dungeons (`i==5 and MAP_CONTENT_DUNGEON and IsUnitUsingVeteranDifficulty`).
 4. **Map-type guard.** Original returns early when `GetMapType() > MAPTYPE_ZONE`; new has no equivalent check.
 5. **1 s deferred refresh after achievement update.** Original delayed the pin refresh via `EVENT_MANAGER:RegisterForUpdate`; new refreshes immediately.
-6. **`ColorLore`** (per-book lore icons) is unused; not in the reference `..\MapPins` either — unfinished feature, not a regression.
 
 ---
 
@@ -112,20 +108,18 @@ Original also forces `SavedVars[4] = false` on load (`MapPins.lua:5292`) — i.e
 
 | Command | Original | New |
 |---|---|---|
-| `/loc` | `file={{x,y,achievementId}},` → chat input | `file={{x,y,nil}},` → chat |
-| `/loc1` | `{x,y,achievementId},` → chat input | `{x,y,nil},` → chat |
-| `/loc2` | waypoint coords, `file={x,y},` | player coords |
-| `/pinsize 16-40` | rescales + refreshes | **Lua error** |
-| `/mpshow <achId>` | toggles `Show[achId]` | same (works) |
-| `/mpallfish` | toggles + refreshes | toggles only, refresh commented |
+| `/pinsize 16-40` | rescales pins + refreshes | **Lua error** (`SetPinSize` unimplemented); also prints an out-of-range message where the original silently ignores bad input |
+
+`/loc`, `/loc1`, `/loc2`, `/mpshow` and `/mpallfish` now match the original (`/loc`/`/loc1`/`/loc2` use `StartChatInput`, `/mpallfish` toggles `allFish` + refreshes fishing pins). Only detail: the original initialises `LastAchivement = 0`, new starts `lastAchievement` as `nil`, so `/loc`/`/loc1` print `nil` for the id until an achievement update fires.
 
 ---
 
 ## 7. Saved variables / stored data
 
 - Saved variable names/versions match (`MP_SavedVars` v2, `MP_SavedGlobal` v1, `MP_ChestData` v2, `MP_ThievesTrove` v2).
+- **Renamed saved keys**: `closedTimeBreaches` (original `TimeBreachClosed`), `show` (original `Show`), `allFish` (original `AllFish`). Existing data saved by the original addon for those keys is not read (and vice-versa).
 - **User chests/troves are stored in `gsv.userPins.chests` / `.thievesTroves`** instead of `MP_ChestData` / `MP_ThievesTrove` (which are loaded but never read). Data collected with the original addon is invisible and vice-versa.
-- `DEFAULTS` matches the original defaults 1:1, plus the unused `ColorLore`.
+- `DEFAULTS` matches the original numeric defaults 1:1, except for the renamed keys above. `MP_SavedGlobal` adds `asyncUpdates` and `userPins` on top of `pinsize`.
 
 ---
 

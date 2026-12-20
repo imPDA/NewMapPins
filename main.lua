@@ -104,9 +104,9 @@ local DEFAULTS = {
     [19] = false,
     [21] = true,
     closedTimeBreaches = {},
-    Show = {},
-    ColorLore = false,
-    AllFish = false
+    show = {},
+    allFish = false,
+    -- ColorLore = false
 }
 
 local DEFAULTS_GLOBAL = {
@@ -906,7 +906,7 @@ local function AchievementHandler(achievements)
 					local x, y, criterionIndex = pinData[1], pinData[2], pinData[3]
 
 					local completed
-					if self.sv.Show[achievementId] then  -- pins of these achievements are always shown TODO: research which #force_show_completed_pins
+					if self.sv.show[achievementId] then
 						completed = false
 					else
 						if criterionIndex then
@@ -1053,7 +1053,7 @@ PinTypes[WORLD_ACHIEVEMENTS] = {
 					local x, y, criterionIndex = pinData[1], pinData[2], pinData[3]
 
 					local completed
-					if self.sv.Show[achievementId] then  -- pins of these achievements are always shown TODO: research which #force_show_completed_pins
+					if self.sv.show[achievementId] then
 						completed = false
 					else
 						if achievementId == 873 then  -- special case, 873 has no `criterionIndex`
@@ -1180,7 +1180,7 @@ PinTypes[THIEVES_GUILD] = {
 
 			-- >> basically a copy from AchievementHandler  -- TODO: DRY
 			local completed
-			if self.sv.Show[achievementId] then  -- pins of these achievements are always shown TODO: research which #force_show_completed_pins
+			if self.sv.show[achievementId] then
 				completed = false
 			else
 				if criterionIndex then
@@ -1517,7 +1517,7 @@ PinTypes[FISHING_NODES] = {
 		local out = {}
 		for i = 1, #mapsToProcess do
 			local nodesToShow
-			if self.sv.AllFish then
+			if self.sv.allFish then
 				nodesToShow = {true, true, true, true}
 			else
 				-- TODO: meh #town_zone_legacy_fix
@@ -2170,7 +2170,7 @@ PinTypes[GOLD_ROAD] = {
     --                 local x, y, criterionIndex = pinData[1], pinData[2], pinData[3]
 
     --                 local completed
-	-- 				if self.sv.Show[achievementId] then  -- pins of these achievements are always shown TODO: research which
+	-- 				if self.sv.show[achievementId] then
 	-- 					completed = false
 	-- 				else
 	-- 					if criterionIndex then
@@ -2284,8 +2284,6 @@ function addon:Initialize()
 	self.customThievesTroveData = ZO_SavedVars:NewAccountWide('MP_ThievesTrove', 2, nil, {})
 
 	self.pinManager = ZO_WorldMap_GetPinManager()
-
-    self.lastAchievement = nil
 
     self:AddSlashCommands()
 
@@ -2446,9 +2444,9 @@ function addon:MakeFiltersScroll()
 	end
 end
 
-local function _getFormattedMapPlayerPosition()
-    local x, y = GetMapPlayerPosition('player')
-	return string.format('%.3f,%.3f', x, y):gsub('0%.', '.')
+local POS = '%.3f,%.3f'
+local function _formatPosition(x, y)
+	return POS:format(x, y):gsub('0%.', '.')
 end
 
 local LOC = '%s={{%s,%s}},'
@@ -2457,27 +2455,38 @@ local LOC2 = '%s={%s},'
 
 function addon:AddSlashCommands()
     -- TODO: check commands #loc_commands_data_format
+	-- CHAT_ROUTER:AddSystemMessage
+
     SLASH_COMMANDS['/loc'] = function()
-		CHAT_ROUTER:AddSystemMessage(LOC:format(_getFileName(), _getFormattedMapPlayerPosition(), self.lastAchivement))
+		local pos = _formatPosition(GetMapPlayerPosition('player'))
+		StartChatInput(LOC:format(_getFileName(), pos, tostring(self.lastAchievement)))
 	end
 
 	SLASH_COMMANDS['/loc1'] = function()
-		CHAT_ROUTER:AddSystemMessage(LOC1:format(_getFormattedMapPlayerPosition(), self.lastAchievement))
+		local pos = _formatPosition(GetMapPlayerPosition('player'))
+		StartChatInput(LOC1:format(pos, tostring(self.lastAchievement)))
 	end
 
 	SLASH_COMMANDS['/loc2'] = function()
-		CHAT_ROUTER:AddSystemMessage(LOC2:format(_getFileName(), _getFormattedMapPlayerPosition()))
+		local pos = _formatPosition(GetMapPlayerWaypoint())
+		StartChatInput(LOC2:format(_getFileName(), pos))
     end
 
-    --	SLASH_COMMANDS['/mpdm']=function() SavedGlobal.dm=not SavedGlobal.dm d('Map Pins developer mode is now '..(SavedGlobal.dm and 'Enabled' or 'Disabled')) end
+    -- SLASH_COMMANDS['/mpdm'] = function()
+	-- 	... = not ...
+	-- 	df('Map Pins developer mode is now %s', ... and 'enabled' or 'disabled')
+	-- end
 
+	local MIN_PIN_SIZE = 16
+	local MAX_PIN_SIZE = 40
+	local WRONG_PING_SIZE_MESSAGE = ('Wrong pin size, expected %d-%d'):format(MIN_PIN_SIZE, MAX_PIN_SIZE)
     SLASH_COMMANDS['/pinsize'] = function(n)
 		n = tonumber(n)
 
-		if n and n >= 16 and n <= 40 then
-			self:SetPinSize(n)
+		if n and n >= MIN_PIN_SIZE and n <= MAX_PIN_SIZE then
+			self:SetPinSize(n)  -- TODO
 		else
-			CHAT_ROUTER:AddSystemMessage('Requested pin size is out of range (16-40)')
+			CHAT_ROUTER:AddSystemMessage(WRONG_PING_SIZE_MESSAGE)
 		end
 	end
 
@@ -2485,7 +2494,7 @@ function addon:AddSlashCommands()
         n = tonumber(n)
 		if not n then return end
 
-        local show = self.sv.Show
+        local show = self.sv.show
 
         if show[n] then
             show[n] = nil
@@ -2495,9 +2504,12 @@ function addon:AddSlashCommands()
 	end
 
 	SLASH_COMMANDS['/mpallfish'] = function()
-		self.sv.AllFish = not self.sv.AllFish
-		df('AllFish: %s', tostring(self.sv.AllFish))
-		-- self.pinManager:RefreshCustomPins(_G['pinType_Fishing_Nodes'])  -- TODO
+		local newValue = not self.sv.allFish
+
+		self.sv.allFish = newValue
+		df('allFish now set to %s', tostring(newValue))
+
+		self:UpdatePins(FISHING_NODES)
 	end
 end
 
@@ -2825,7 +2837,7 @@ function addon:AddActiveFilters(panel)
 end
 
 function addon:OnAchievementUpdate(achievementId)
-	LastAchivement = achievementId
+	self.lastAchievement = achievementId  -- for /loc, ...
 
 	-- other achievements with `achievements` field specified
 	if self.achievementToType[achievementId] then

@@ -31,3 +31,7 @@
 - [ ] there is a rare bug with LibSurfaceTools with icon delay on map resize
   - Appear ofter after reload UI and only for types enabled initially b4 reload, never saw it happen for types initially disabled
   - LibSurfaceTools internale bug, will be fixed internally. Also can change initialization of maps so they would be only initialized after map opened (which also decreases lag on load slightly?)
+
+# Future improvements
+- Separate setting to forcefully show pins (replacement for self.sv.show)
+- Setting for async/sync modes, customizeable batch size

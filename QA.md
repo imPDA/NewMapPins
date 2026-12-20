@@ -41,11 +41,6 @@
 - Q: <u>#getpins_nil_hides_checkbox</u> if a map has no achievements will it return nil? then line 496 will pop a warning?
    - A: Warning comment is not very relevant, there are many maps without data. Yes, it returns `nil`, and that is how filter checkbox hide works at the moment - if `getPins` returns `nil`, it understands there is no data available for that type, so it can hide checkbox. I am planning to change it a bit, because this way `getPins` function does 2 jobs and it is not good, one function should do only one job.
 
-## line 508
-
-- Q: <u>#force_show_completed_pins</u> `"self.sv.Show"` this was for player who what to look at location on pins that they have completed, like fish, lorebooks?, imperal city goblns.
-   - A: I think it would be better to not tie this to achievement but you can add separate setting to forcefully show concrete type, so there will be separate setting "always show" with list: fishing nodes, lorebooks, etc.
-
 ## line 544 - 546
 
 - Q: <u>#per_pintype_atlas</u> i know thats the W & H are the size of the atlas, would this be a unique atlas per pinType?
