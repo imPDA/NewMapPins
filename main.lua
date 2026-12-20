@@ -25,8 +25,15 @@ local function _a(atlasName)  -- TODO: move textures to main folder
 	return ('/%s/AtlasCreator/out/%s'):format(ADDON_NAME, atlasName)
 end
 
+local GET_FILE_NAME_CACHE = {}  -- temp measure until full rework of data
 local function _getFileName()
-    return GetMapTileTexture():match('[^\\/]+$'):lower():gsub('%.dds$', ''):gsub('_[0-9]+$', '')
+	local mapTileTexture = GetMapTileTexture()
+
+	if not GET_FILE_NAME_CACHE[mapTileTexture] then
+		GET_FILE_NAME_CACHE[mapTileTexture] = mapTileTexture:match('[^\\/]+$'):lower():gsub('%.dds$', ''):gsub('_[0-9]+$', '')
+	end
+
+	return GET_FILE_NAME_CACHE[mapTileTexture]
 end
 
 local function GetCroppedAchievementInfo(id)
@@ -103,6 +110,7 @@ local DEFAULTS = {
 }
 
 local DEFAULTS_GLOBAL = {
+    asyncUpdates = true,  -- TODO: expose in settings; false uses synchronous update path
     pinsize = 20,
 	userPins = {
 		thievesTroves = {},
@@ -883,7 +891,7 @@ PinTypes[UNKNOWN_POI] = {  -- TODO: unknown POIs include known mundus stones and
 
 local function AchievementHandler(achievements)
 	return function(self)
-		local map = _getFileName()
+		local map = _getFileName()  -- TODO: can do it once on map change and then just reuse, time saving is good
 		local data = MP['Achievements'][map]
 
 		if not data then return end  -- TODO: add diagnostic warn #getpins_nil_hides_checkbox
@@ -2307,6 +2315,12 @@ function addon:Initialize()
 	-- 	end)
 	-- end, 250)
 
+	self.asyncTasks = {}
+	self.taskStatus = {}
+
+	self.mapCache = {}
+	self.pinCache = {}
+
 	self.checkBoxPool = ZO_ControlPool:New('ZO_CheckButton', ZO_WorldMapFilters, 'CheckBox')  -- TODO: parent control - ZO_WorldMapInfo?
 
 	ZO_PostHook(ZO_WorldMapFilterPanel_Shared, 'AnchorControl', function()  -- TODO: temporary to make all custom filters appear after default
@@ -3111,7 +3125,7 @@ function addon:SetCheckboxTypeActive(customType, active)
 	end
 end
 
-function addon:UpdatePins(type_)
+function addon:_updatePins(type_)
 	-- TODO: if map is closed/no other map shown (minimap) - mark as dirty and exit + COMPASS
 	-- if COMPASS_PINS then COMPASS_PINS:RefreshPins(name) end  -- TODO: need to update compass sync with map pins
 	self:RemovePins(type_)
@@ -3122,9 +3136,20 @@ function addon:UpdatePins(type_)
 	end
 end
 
+function addon:UpdatePins(type_)
+	if self:UseAsyncUpdates() then
+		local task = self:CreateAsyncTask('UpdatePins'..type_, true)
+		task:Then(function()
+			self:_updatePins(type_)
+		end)
+	else
+		self:_updatePins(type_)
+	end
+end
+
 function addon:RemovePins(type_)
-	-- local perfTag = _getPinPerfTag('RemovePins', type_)
-	-- GLOBAL_MP_Perf.Start(perfTag)
+	-- no per-type testing because it should be fast for any type
+	GLOBAL_MP_Perf.Start('RemovePins')
 
 	local canvas = self.surfaces[type_]
 	if canvas then
@@ -3140,14 +3165,34 @@ function addon:RemovePins(type_)
 		end
 	end
 
-	-- GLOBAL_MP_Perf.Finish(perfTag)
+	GLOBAL_MP_Perf.Finish('RemovePins')
 end
 
-function addon:AddPins(type_)
-	local perfTagGetPins = _getPinPerfTag('GetPins', type_)
+function addon:GetPins(customType)
+	local map = _getFileName()
+
+	if self.mapCache[customType] == map then
+		df('Cache hit for %s', GetString(PinTypes[customType].name))
+		return self.pinCache[customType]
+	end
+
+	local perfTagGetPins = _getPinPerfTag('GetPins', customType)
 	GLOBAL_MP_Perf.Start(perfTagGetPins)
-	local pins = PinTypes[type_].getPins(self)
+
+	local pins = PinTypes[customType].getPins(self)  -- TODO: clear table instead of creating new
+	self.mapCache[customType] = map
+	self.pinCache[customType] = pins
+
 	GLOBAL_MP_Perf.Finish(perfTagGetPins)
+
+	return pins
+end
+
+local THROTTLE_DELAY = 50  -- TODO: remove after testing
+local BATCH_SIZE = 10
+function addon:AddPins(type_)
+	local pins = self:GetPins(type_)
+
 	-- df('%s pins affected', tostring(pins and #pins))
 	if not pins then return end  -- early exit, no pins at all
 
@@ -3168,7 +3213,7 @@ function addon:AddPins(type_)
 
 	-- TODO: unify how size/scale/... work
 
-	for i = 1, #pins do
+	local function _addPin(i)
 		local pin = pins[i]
 
 		local scale
@@ -3193,19 +3238,43 @@ function addon:AddPins(type_)
 		end
 	end
 
-	if COMPASS_PINS and desc.compassTextures then
-		GLOBAL_MP_Perf.Start(perfTagCompass)
+	local task = LibAsync:GetCurrent()
 
-		for i = 1, #pins do
-			local pin = pins[i]
-			local pinName = nil
-			local textureIndex = pin.atlasIndex or 1
-			if desc.compassTextures[textureIndex] then
-				COMPASS_PINS:CreatePin(ADDON_NAME..type_..'_'..textureIndex, {}, pin.x, pin.y, pinName)
-			end
+	local function _addPinBatch(start)
+		GLOBAL_MP_Perf.Start('AddPinsBatch')
+		local stop = math.min(start + BATCH_SIZE - 1, #pins)
+		for i = start, stop do
+			_addPin(i)
 		end
+		GLOBAL_MP_Perf.Finish('AddPinsBatch')
 
-		GLOBAL_MP_Perf.Finish(perfTagCompass)
+		task:Delay(THROTTLE_DELAY, dummyFn)  -- TODO: remove after testing
+	end
+
+	local function _addCompassPins()
+		if COMPASS_PINS and desc.compassTextures then
+			GLOBAL_MP_Perf.Start(perfTagCompass)
+			for i = 1, #pins do
+				local pin = pins[i]
+				local pinName = nil
+				local textureIndex = pin.atlasIndex or 1
+				if desc.compassTextures[textureIndex] then
+					COMPASS_PINS:CreatePin(ADDON_NAME..type_..'_'..textureIndex, {}, pin.x, pin.y, pinName)
+				end
+			end
+			GLOBAL_MP_Perf.Finish(perfTagCompass)
+		end
+	end
+
+	if task then
+		task
+		:For(1, #pins, BATCH_SIZE):Do(_addPinBatch)
+		:Then(_addCompassPins)
+	else
+		for i = 1, #pins do
+			_addPin(i)
+		end
+		_addCompassPins()
 	end
 
 	--[[
@@ -3290,19 +3359,78 @@ function addon:InitializeCanvas(pinType)
 	composite:SetDrawLevel(desc.level or DEFAULT_PIN_DRAW_LEVEL)
 end
 
+function addon:UseAsyncUpdates()
+	return self.gsv.asyncUpdates ~= false
+end
+
+function addon:CreateAsyncTask(internalName, rescheduleRunning)
+	local existingTask = self.asyncTasks[internalName]
+
+	if existingTask then
+		if not rescheduleRunning then
+			return existingTask
+		elseif self.taskStatus[internalName] == 'running' then
+			-- Delay can be a source of error responsible for leftover pins after cancellation
+			-- seems Delay can resurrect cancelled tasks, TODO: can report later
+			existingTask:StopTimer()  -- TODO: remove after testing; see throttled `AddPins`
+			existingTask:Cancel()
+		end
+	end
+
+	local task = LibAsync:Create(ADDON_NAME..internalName)
+
+	task:OnError(function()
+		df('[%s] Async task %s failed: %s', ADDON_NAME, internalName, tostring(task.Error))  -- TODO: redo
+	end):Finally(function()
+		-- GLOBAL_MP_Perf.Finish(perfTag)
+		if self.asyncTasks[internalName] == task then
+			self.asyncTasks[internalName] = nil
+			self.taskStatus[internalName] = nil
+		end
+	end):Call(function()
+		self.taskStatus[internalName] = 'running'
+		-- GLOBAL_MP_Perf.Start(perfTag)
+	end)
+
+	self.asyncTasks[internalName] = task
+	self.taskStatus[internalName] = 'pending'
+
+	return task
+end
+
 function addon:OnMapChanged()  -- 6-8 ms
 	local newMapId = GetCurrentMapId()
 	-- df('loaded mapId %s, new mapId %s', tostring(self.loadedMapId), tostring(newMapId))
 	if newMapId == self.loadedMapId then return end
+	self.loadedMapId = newMapId
 
 	GLOBAL_MP_Perf.Start('OnMapChanged')
 
-	self:UpdateAllPins()  		     -- 5.1-6.5 ms
-	self:UpdateAllFiltersActivity()  -- 0.8 ms
-	self:ReanchorActiveFilters()  	 -- 40-50 us
+	self:UpdateAllPins()  -- 5.1-6.5 ms
+	self:UpdateFilters()
 
-	self.loadedMapId = newMapId
+	-- self.loadedMapId = newMapId
 	GLOBAL_MP_Perf.Finish('OnMapChanged')
+end
+
+function addon:_updateFilters()
+	GLOBAL_MP_Perf.Start('UpdateFilters')
+
+	self:UpdateAllFiltersActivity()
+	self:ReanchorActiveFilters()
+
+	GLOBAL_MP_Perf.Finish('UpdateFilters')
+end
+
+function addon:UpdateFilters()
+	if self:UseAsyncUpdates() then
+		local task = self:CreateAsyncTask('UpdateFilters', true)
+		task:Then(function()
+			self:_updateFilters()
+		end)
+	else
+		self:_updateFilters()
+	end
 end
 
 function addon:UpdateAllPins()
@@ -3320,7 +3448,7 @@ function addon:UpdateAllFiltersActivity()
 		-- TODO: decide how to implement feature to hide checkboxes
 		-- TODO: not perfect because it takes more than accectable, can split getPins into 2 methods \
 		-- TODO: and even cache results for slow queries
-		local pins = PinTypes[pinType].getPins(self)
+		local pins = self:GetPins(pinType)
 		self:SetCheckboxTypeActive(pinType, not not pins)
 	end
 	GLOBAL_MP_Perf.Finish('UpdateAllFiltersActivity')

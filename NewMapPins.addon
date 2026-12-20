@@ -4,7 +4,7 @@
 ## Version: 50.25
 ## APIVersion: 101050
 ## SavedVariables: MP_SavedVars MP_SavedGlobal MP_ChestData MP_ThievesTrove
-## DependsOn: LibSurfaceTools>=10
+## DependsOn: LibSurfaceTools>=10 LibAsync>=30104
 ## OptionalDependsOn: CustomCompassPins LibHarvensAddonSettings
 
 lang/default.lua

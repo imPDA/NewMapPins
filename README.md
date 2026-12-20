@@ -16,9 +16,13 @@
 - [x] console support
 - [x] compass support
 - [ ] tooltip issue - it hides slowly after map closed unlike vanilla map tooltips - instant hide synced with map
+  - [ ] related - if switched to higher layer while tooltip shown, it stuck
+- [ ] tooltip issue - gamepad tooltip is missing after closing with M key until level switch or closing the map with cursor over default pin
 - [ ] rework of data format
 - [x] performance test points
-- [ ] async support
+- [x] async support
+- [ ] optimize getPins
+- [ ] minimap support
 - [ ] tooltip strings move out?
 - [ ] make pool actually work (acquire and free checkboxes)
 

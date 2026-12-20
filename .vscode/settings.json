@@ -79,6 +79,7 @@
         "ZO_CheckButton_SetCheckState",
         "ZO_WorldMapContainer",
         "ZO_WorldMapFilterPanel_Shared",
+        "InformationTooltip",
 
         // external addons
         "AUI",
@@ -86,6 +87,7 @@
         "FyrMM",
         "LibHarvensAddonSettings",
         "LibSurfaceTools",
+        "LibAsync",
         "COMPASS_PINS",
     ]
 }
