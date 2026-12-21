@@ -1,4 +1,4 @@
-local DEBUG = HashString(GetDisplayName()) == 1558608849
+local DEBUG = HashString(GetDisplayName()) == 1558608849 or HashString(GetDisplayName():lower()) == 357928653
 local df = DEBUG and df or function(...) end
 
 
@@ -1487,6 +1487,7 @@ PinTypes[FISHING_NODES] = {
 	filterTooltip = FISHING_FILTER_TOOLTIP_TEXT,
 	maxDistance = 0.05,
 	size = 30,
+	level = 30,
 	atlas = _a('FISHING_NODES.dds'),
 	atlasW = 2,
 	atlasH = 2,
@@ -2344,6 +2345,7 @@ function addon:Initialize()
 	end
 
 	self.surfaces = {}  -- TODO: temporary
+	self.surfacePool = {}
 
 	-- self.activeFilters = {}
 	self.activeTypes = {}
@@ -3163,10 +3165,7 @@ function addon:RemovePins(type_)
 	-- no per-type testing because it should be fast for any type
 	GLOBAL_MP_Perf.Start('RemovePins')
 
-	local canvas = self.surfaces[type_]
-	if canvas then
-		canvas:Clear()
-	end
+	self:FreeCanvas(type_)
 
 	if COMPASS_PINS then
 		local desc = PinTypes[type_]
@@ -3184,7 +3183,7 @@ function addon:GetPins(customType)
 	local map = _getFileName()
 
 	if self.mapCache[customType] == map then
-		df('Cache hit for %s', GetString(PinTypes[customType].name))
+		-- df('Cache hit for %s', GetString(PinTypes[customType].name))
 		return self.pinCache[customType]
 	end
 
@@ -3200,7 +3199,7 @@ function addon:GetPins(customType)
 	return pins
 end
 
-local THROTTLE_DELAY = 50  -- TODO: remove after testing
+local THROTTLE_DELAY = 50  -- TODO: remove after testing  # throttling
 local BATCH_SIZE = 10
 function addon:AddPins(type_)
 	local pins = self:GetPins(type_)
@@ -3212,9 +3211,10 @@ function addon:AddPins(type_)
 	local perfTagCompass = _getPinPerfTag('AddCompassPins', type_)
 	GLOBAL_MP_Perf.Start(perfTag)
 
-	self:InitializeCanvas(type_)
+	-- self:InitializeCanvas(type_)
+	-- local canvas = self.surfaces[type_]
 
-	local canvas = self.surfaces[type_]
+	local canvas = self:AcquireCanvas(type_)
 	local desc = PinTypes[type_]
 
 	-- local map = _getFileName()
@@ -3260,7 +3260,7 @@ function addon:AddPins(type_)
 		end
 		GLOBAL_MP_Perf.Finish('AddPinsBatch')
 
-		task:Delay(THROTTLE_DELAY, dummyFn)  -- TODO: remove after testing
+		-- task:Delay(THROTTLE_DELAY, dummyFn)  -- TODO: remove after testing  # throttling
 	end
 
 	local function _addCompassPins()
@@ -3311,38 +3311,30 @@ function addon:AddPins(type_)
 	return true
 end
 
+local function _onMouseEnter(tag, surface, composite)
+	-- df('mouse over type %d', pinType)
+	composite:AnimateScale(surface, 1, 1.3, 150)
+end
+
+local function _onMouseExit(tag, surface, composite)
+	-- df('mouse exit type %d', pinType)
+	composite:AnimateScale(surface, 1.3, 1, 150)
+end
+
 function addon:InitializeCanvas(pinType)
 	if self.surfaces[pinType] then return end
 
-	local function _onMouseEnter(tag, surface, composite)
-		-- df('mouse over type %d', pinType)
-		composite:AnimateScale(surface, 1, 1.3, 150)
-	end
-
-	local function _onMouseExit(tag, surface, composite)
-		-- df('mouse exit type %d', pinType)
-		composite:AnimateScale(surface, 1.3, 1, 150)
-	end
-
-	-- local function _getTexture(type_)
-	-- 	if PinTypes_[type_].texture and type(PinTypes_[type_].texture) == 'string' then
-	-- 		return PinTypes_[type_].texture
-	-- 	end
-
-	-- 	if PinTypes_[type_].def_texture then
-	-- 		return PinTypes_[type_].def_texture
-	-- 	end
-
-	-- 	return  '/esoui/art/icons/icon_missing.dds'
-	-- end
-
 	local desc = PinTypes[pinType]
-
-	local surface = LibSurfaceTools.Tools.FlexRect(ZO_WorldMapContainer, nil, _onMouseEnter, _onMouseExit)
-		:SetStickyPinsEnabled(not not desc.tooltip)
-	self.surfaces[pinType] = surface
-
 	if not desc then error('Type %d does not exist', pinType) return end  -- TODO: temporary
+
+	local tooltipEnabled = not not desc.tooltip
+
+	local _onMouseEnter_ = tooltipEnabled and _onMouseEnter or nil
+	local _onMouseExit_ = tooltipEnabled and _onMouseExit or nil
+
+	local surface = LibSurfaceTools.Tools.FlexRect(ZO_WorldMapContainer, nil, _onMouseEnter_, _onMouseExit_)
+		:SetStickyPinsEnabled(tooltipEnabled)
+	self.surfaces[pinType] = surface
 
 	if desc.texture then
 		if type(desc.texture) == 'string' then
@@ -3365,10 +3357,86 @@ function addon:InitializeCanvas(pinType)
 
 	local composite = surface.composite
 	composite:SetDrawTier(DT_HIGH)
-	composite:SetDrawLayer(DL_CONTROLS)
+	composite:SetDrawLayer(DL_BACKGROUND)
 	-- TODO: level is common for all pins, but in legacy they could have different levels potentially
 	-- TODO: have to see what pins are affected and what to do with that (likely not important at all) #draw_level
 	composite:SetDrawLevel(desc.level or DEFAULT_PIN_DRAW_LEVEL)
+end
+
+function addon:AcquireCanvas(customType)
+	local existingComposite = self.surfaces[customType]
+	if existingComposite then
+		return existingComposite
+	end
+
+	local desc = PinTypes[customType]
+
+	local composite
+	local nextFreeCompositeIndex = #self.surfacePool
+	if nextFreeCompositeIndex > 0 then
+		composite = self.surfacePool[nextFreeCompositeIndex]
+		self.surfacePool[nextFreeCompositeIndex] = nil
+	else
+		composite = LibSurfaceTools.Tools.FlexRect(ZO_WorldMapContainer)
+	end
+
+	self.surfaces[customType] = composite
+
+	local tooltipEnabled = not not desc.tooltip
+
+	composite:SetStickyPinsEnabled(tooltipEnabled)
+	composite:SetOnMouseEnter(tooltipEnabled and _onMouseEnter or nil)
+	composite:SetOnMouseExit(tooltipEnabled and _onMouseExit or nil)
+
+	if desc.texture then
+		if type(desc.texture) == 'string' then
+			composite:SetTexture(desc.texture)
+		else
+			composite:SetTexture('/esoui/art/icons/icon_missing.dds')  -- TODO: temrorary
+		end
+	elseif desc.atlas then
+		-- TODO: separate quick check for debugging only
+		if not (desc.atlasW and desc.atlasH) then error(('Atlas W or H is not set for %s'):format(GetString(desc.name))) end
+		composite:SetTexture(desc.atlas, desc.atlasW, desc.atlasH)
+	else
+		-- TODO: separate quick check for debugging only
+		error(('Nor texture nor atlas is specified for %s'):format(GetString(desc.name)))
+	end
+
+	if desc.tooltip then
+		if composite.pinTooltipInfo then
+			composite.pinTooltipInfo = desc.tooltip
+		else
+			composite:AddTooltip(desc.tooltip)
+		end
+	else
+		composite.pinTooltipInfo = nil
+		-- TODO: way to delete tooltip handling
+	end
+
+	local compositeControl = composite.composite
+	compositeControl:SetDrawTier(DT_HIGH)
+	compositeControl:SetDrawLayer(DL_BACKGROUND)
+	-- TODO: level is common for all pins, but in legacy they could have different levels potentially
+	-- TODO: have to see what pins are affected and what to do with that (likely not important at all) #draw_level
+	compositeControl:SetDrawLevel(desc.level or DEFAULT_PIN_DRAW_LEVEL)
+
+	-- df('Surfaces active: %d, free: %d', NonContiguousCount(self.surfaces), #self.surfacePool)
+
+	return composite
+end
+
+function addon:FreeCanvas(type_)
+	local canvas = self.surfaces[type_]
+
+	if canvas then
+		canvas:Clear()
+
+		self.surfaces[type_] = nil
+		self.surfacePool[#self.surfacePool+1] = canvas
+
+		-- df('Surfaces active: %d, free: %d', NonContiguousCount(self.surfaces), #self.surfacePool)
+	end
 end
 
 function addon:UseAsyncUpdates()
@@ -3384,7 +3452,7 @@ function addon:CreateAsyncTask(internalName, rescheduleRunning)
 		elseif self.taskStatus[internalName] == 'running' then
 			-- Delay can be a source of error responsible for leftover pins after cancellation
 			-- seems Delay can resurrect cancelled tasks, TODO: can report later
-			existingTask:StopTimer()  -- TODO: remove after testing; see throttled `AddPins`
+			existingTask:StopTimer()  -- TODO: remove after testing  # throttling
 			existingTask:Cancel()
 		end
 	end

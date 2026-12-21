@@ -21,10 +21,13 @@
 - [ ] rework of data format
 - [x] performance test points
 - [x] async support
+- [ ] pool for composites
 - [ ] optimize getPins
+  - [ ] never try to getPins in Tamriel and The Aurbis
 - [ ] minimap support
 - [ ] tooltip strings move out?
 - [ ] make pool actually work (acquire and free checkboxes)
+- [ ] can sometimes update twice(?)
 
 - [ ] is it OK to hide filter checkbox based on nil return from getPins?
 - [ ] rethink checkbox reanchoring (reuse default function?)
