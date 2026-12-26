@@ -1429,7 +1429,7 @@ local FISHING_BUCKET = {
 -- TODO: french, Solstice -> vanilla does not work it seems
 local function GetFishingNodeTypesLeftForAchievement(achievementId)
 	-- df('Fishing achievementId: %d', achievementId)
-
+	local FishingLangFix = MP.FishingLangFix[achievementId]
 	local buckets = {false, false, false, false}
 	-- local total = {Lake = 0, Foul = 0, River = 0, Salt = 0, Oily = 0, Mystic = 0, Running = 0}
 	for criterionIndex = 1, GetAchievementNumCriteria(achievementId) do
@@ -1450,7 +1450,7 @@ local function GetFishingNodeTypesLeftForAchievement(achievementId)
 		if waterType == 7 then df(description) end -- TODO: remove after testing
 		-- df('Criterion index: %d, description: %s, type: %s', criterionIndex, description, tostring(waterType))
 
-		local bucket = FISHING_BUCKET[waterType]
+		local bucket = FishingLangFix and FishingLangFix[criterionIndex] or FISHING_BUCKET[waterType]
 		if bucket then
 			if numCompleted < numRequired then
 				buckets[bucket] = true
@@ -1460,12 +1460,6 @@ local function GetFishingNodeTypesLeftForAchievement(achievementId)
 			df('Failed to extract water type from %s', description)  -- TODO:: warn
 		end
 
-		-- TODO: is FishingBugFix needed? #zos_spelling_recheck
-		-- if MP.FishingBugFix[achievementId] and MP.FishingBugFix[achievementId][criterionIndex] then
-		-- 	total[ MP.FishingBugFix[achievementId][criterionIndex] ] = total[ MP.FishingBugFix[achievementId][criterionIndex] ] + numRequired - numCompleted
-		-- else
-		-- 	local waterType = string.match(description, '%(([^%(%)]+)%)$')
-		-- end
 	end
 	return buckets
 end
